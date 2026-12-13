@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Texas maternity care | Travel time explorer</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./data/tx_counties.js" defer></script>
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <svg viewBox="0 0 44 40" width="44" height="40" aria-hidden="true">
+        <path d="M9 29H27C36 29 36 18 27 18H17C10 18 10 8 17 8H31" stroke="#006e69" stroke-width="3" fill="none"/>
+        <circle cx="8" cy="29" r="6" fill="#006e69"/>
+        <path d="M33 1l7 7-7 7-7-7z" fill="#c75026"/>
+      </svg>
+      Texas maternity care
+    </div>
+    <nav aria-label="Project">
+      <a href="#records" id="records-link">Tract records ↓</a>
+      <button id="notes" aria-haspopup="dialog"><span aria-hidden="true">ⓘ</span> Data notes</button>
+    </nav>
+  </header>
+
+  <main>
+    <section class="story" aria-labelledby="title">
+      <div class="eyebrow" id="scope">Statewide overview</div>
+      <h1 id="title">Beyond <em id="time-title">30</em> Minutes</h1>
+      <p class="intro">How long is the drive to the nearest OB/GYN or midwifery practice in Texas?</p>
+      <fieldset id="inputs" disabled>
+        <legend class="sr">Choose an area and time limit</legend>
+        <div class="filters">
+          <label>County<select id="county"><option value="">All counties</option></select></label>
+          <label>Area type<select id="area"><option value="">All area types</option><option>Metropolitan</option><option>Micropolitan</option><option>Small town</option><option>Rural</option></select></label>
+        </div>
+        <div class="limit-line"><label id="limit-caption" for="limit">Drive-time limit</label>
+          <output id="minutes" for="limit">30 min</output></div>
+        <div class="slider">
+          <button id="less" type="button" aria-label="Decrease limit by 5 minutes">−</button>
+          <div id="track"><input id="limit" type="range" min="5" max="90" value="30" step="5" aria-label="Drive-time limit in minutes"></div>
+          <button id="more" type="button" aria-label="Increase limit by 5 minutes">+</button>
+        </div>
+        <div class="adjust">
+          <label><input id="road" type="checkbox"> Exclude road gaps over 1 km</label>
+          <button id="reset-all" type="button">Reset all</button>
+        </div>
+      </fieldset>
+      <div class="numbers" hidden>
+        <div aria-live="polite" aria-atomic="true">
+          <strong id="share"></strong>
+          <p id="explanation"></p>
+        </div>
+        <button id="all-types" type="button" hidden>Show all area types</button>
+        <div id="breakdown">
+          <div class="bar" aria-hidden="true"><div id="portion"></div></div>
+          <dl>
+            <div><dt><i class="triangle"></i><span id="within-label"></span></dt><dd id="within"></dd></div>
+            <div><dt><i class="diamond"></i><span id="beyond-label"></span></dt><dd id="beyond"></dd></div>
+          </dl>
+          <div class="metrics">
+            <div><span>Time to cover 90%</span><strong id="p90"></strong></div>
+            <div><span>Change vs. 30 min (women)</span><strong id="delta"></strong></div>
+          </div>
+        </div>
+      </div>
+      <p id="status" role="status">Loading Texas tract origins…</p>
+      <div id="manual" hidden>
+        <p>Choose <b>data/tx_origins.geojson</b> in your project folder for the local map.</p>
+        <input id="pick" type="file" accept=".geojson,.json" aria-label="Select the tract GeoJSON">
+      </div>
+      <noscript>Enable JavaScript to load this project.</noscript>
+    </section>
+
+    <section class="viewer" aria-label="Texas map">
+      <div class="toolbar">
+        <div class="views" role="group" aria-label="Map view">
+          <button id="online" aria-pressed="true">ArcGIS 5.1</button>
+          <button id="local" aria-pressed="false">Local map</button>
+        </div>
+        <button id="reset" title="Show all of Texas and keep filters" disabled>Fit Texas</button>
+        <svg class="north" width="21" height="40" viewBox="0 0 26 49" aria-hidden="true">
+          <text x="13" y="12" font-size="12" text-anchor="middle" fill="currentColor" font-weight="700">N</text>
+          <path d="M13 18L4 44l9-6 9 6z" fill="white" stroke="currentColor" stroke-width="1.5"/>
+          <path d="M13 18L4 44l9-6z" fill="currentColor"/>
+        </svg>
+      </div>
+      <div class="tool-strip" role="group" aria-label="Map tools">
+        <button data-tool="sketch" aria-pressed="false" disabled>
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7 8 3l9 4-3 10-10-2Z"/><path d="M6.5 1.5h3v3h-3zM12.5 15h3v3h-3zM1.5 5.5h3v3h-3z"/></svg>Sketch</button>
+        <button data-tool="measure" aria-pressed="false" disabled>
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 13 13 2l5 5L7 18zM5 10l2 2m1-5 3 3m0-6 2 2"/></svg>Measure</button>
+        <button data-tool="coords" aria-pressed="false" disabled>
+          <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="6.2"/><path d="M10 1v5m0 8v5M1 10h5m8 0h5"/><circle cx="10" cy="10" r="1.1"/></svg>Coordinates</button>
+        <button id="clear-area" hidden>Clear area ×</button>
+        <label class="border-control" title="Show all 254 county outlines and highlight the county selected in the filter">
+          <input id="county-toggle" type="checkbox" checked>
+          <span id="border-label">County borders</span>
+        </label>
+      </div>
+      <div id="task" hidden>
+        <div class="task-heading"><strong id="task-title"></strong><button id="done">Done</button></div>
+        <div id="tools"></div>
+        <div id="shape-buttons" hidden>
+          <button id="rect" aria-pressed="true">Rectangle</button><button id="poly" aria-pressed="false">Polygon</button><button id="finish" hidden>Finish polygon</button>
+        </div>
+        <div id="task-hint" role="status"></div>
+        <div id="reading" hidden></div>
+      </div>
+      <div class="stage">
+        <svg id="plot" viewBox="0 0 900 880" aria-label="Texas. Each point represents one population-weighted census tract origin." role="img">
+          <image href="./data/texas.svg" width="900" height="880"/>
+          <path id="texas-edge" pointer-events="none" stroke="#91aca7" stroke-width=".95" fill="none" vector-effect="non-scaling-stroke" stroke-linejoin="round" aria-hidden="true"/>
+          <g id="county-overlay" pointer-events="none" aria-hidden="true">
+            <path id="county-lines" stroke="#405d64" stroke-opacity=".60" stroke-width=".98" fill="none" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round"/>
+            <path id="county-focus" stroke="#006460" stroke-width="2.45" fill="#006e69" fill-opacity=".06" fill-rule="evenodd" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>
+          </g>
+          <g id="region" pointer-events="none"></g>
+          <g id="dots"></g>
+          <text id="county-name" text-anchor="middle" dominant-baseline="central"
+            font-family="Arial, sans-serif" font-weight="700" fill="#004e4e"
+            stroke="#ffffff" stroke-width="5" stroke-linejoin="round"
+            paint-order="stroke fill" pointer-events="none"></text>
+          <g id="sketch" pointer-events="none"></g>
+          <circle id="focus" cx="0" cy="0" r="10" stroke="#142f39" stroke-width="3" fill="none" visibility="hidden"/>
+        </svg>
+        <div id="gis" hidden></div>
+        <aside id="tract-card" aria-labelledby="tract-heading" aria-live="polite" hidden>
+          <div class="tract-title">
+            <strong id="tract-heading"></strong>
+            <button id="clear" type="button" aria-label="Close tract details">×</button>
+          </div>
+          <div id="tract-body"></div>
+        </aside>
+      </div>
+      <div class="caption" aria-live="polite">
+        <div><b id="source">Texas Provider Travel Time - NM</b>
+          <span id="detail">Loading the hosted tract data…</span></div>
+        <a id="viewer-link" href="https://utdepps.maps.arcgis.com/apps/mapviewer/index.html?webmap=9a1be03553294cf39d26bd58d4919cc1" target="_blank" rel="noopener noreferrer">Map Viewer ↗</a>
+      </div>
+    </section>
+  </main>
+
+  <section id="records" aria-labelledby="record-heading" hidden>
+    <div class="records-head">
+      <div><div class="eyebrow">Tract origins in selection</div>
+        <h2 id="record-heading">Tract records <span id="row-count"></span></h2></div>
+      <div class="record-actions">
+        <button id="table-switch" hidden>ArcGIS table</button>
+        <button id="csv" disabled>Download CSV ↓</button>
+      </div>
+    </div>
+    <p id="table-tip"></p>
+    <div id="sdk-table" hidden></div>
+    <div id="plain">
+      <div class="scroll-table">
+        <table>
+          <thead><tr><th>Tract ID</th><th>County</th><th>Area type</th><th>Women 15–44</th>
+            <th>Drive time</th><th id="class-header">Over 30 min?</th><th>Road gap &gt; 1 km</th><th>Outside tract</th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+      <div class="pages"><button id="prev">← Previous</button><span id="page"></span><button id="next">Next →</button></div>
+    </div>
+  </section>
+  <footer>
+    <span>GISC 6363 &nbsp; / &nbsp; Niloofar Mesbah</span>
+    <span>2018–2022 ACS &nbsp; · &nbsp; September 2022 provider sites</span>
+  </footer>
+
+  <dialog aria-labelledby="noteTitle">
+    <form method="dialog"><button aria-label="Close data notes">×</button></form>
+    <h2 id="noteTitle">Data notes</h2>
+    <p>This map helps planners compare geographic access across Texas. It includes 6,841 tracts with a positive estimated population of women ages 15–44. It omits 55 zero-population tracts for this age group and out-of-state sites.</p>
+    <p>Each point represents a population-weighted census tract origin. All women ages 15–44 in that tract are assigned the same modeled drive time. The percentage weights tracts by this population.</p>
+    <p>Routes use the nearest included Texas OB/GYN or midwifery practice. They describe geographic proximity. They cannot show individual trips, appointments, or hospital access. The default 30-minute cutoff is an example for comparison. The app tests each unrounded time against the chosen limit. A time equal to the limit counts as within.</p>
+    <p><b>Reading the results</b><br>The percentage weights each origin by the estimated number of women ages 15–44. The 90% time is the minimum modeled time covering at least 90% of that population, rounded up to a tenth of a minute. The change compares the current count beyond the limit with the count beyond 30 minutes for the same selection.</p>
+    <p><b>County borders</b><br>Selecting a county zooms to its full outline and labels it by name. The name stays visible when the county borders are off or no tracts match the filters. Choose All counties to clear the selection. The borders are generalized for display. Each tract’s recorded county ID determines membership, even if a weighted origin lies outside the drawn border. The county total includes only origins that match the active filters.</p>
+    <p><b>Quality flags</b><br>Both flags are retained by default. The exclusion removes only origins with a road attachment gap above 1 km. An origin outside its tract still belongs to its original county and tract. No individual addresses are shown.</p>
+    <p><b>Sources</b><br>Niloofar Mesbah, Texas tract origins and modeled drive times. <a href="https://data.census.gov/table/ACSDT5Y2022.B01001" target="_blank" rel="noopener">ACS 2018–2022, B01001</a> · <a href="https://www.nber.org/research/data/national-plan-and-provider-enumeration-system-nppesnpi" target="_blank" rel="noopener">September 2022 NPPES cohort</a> · <a href="https://www.ers.usda.gov/data-products/rural-urban-commuting-area-codes/documentation" target="_blank" rel="noopener">2020 RUCA</a> · <a href="https://project-osrm.org/docs/v5.24.0/api/" target="_blank" rel="noopener">OSRM drive times</a> · <a href="https://www.census.gov/geographies/mapping-files/time-series/geo/cartographic-boundary.html" target="_blank" rel="noopener">U.S. Census Bureau 2022 county boundaries, 1:500,000</a> · <a href="https://developers.arcgis.com/javascript/latest/" target="_blank" rel="noopener">Esri ArcGIS Maps SDK for JavaScript 5.1</a>.</p>
+    <p>The ArcGIS view uses the saved Web Map and the hosted layer for the counts. The local view uses the included snapshot. County, area type and sketch filters change the population in the results. Zooming alone leaves it unchanged. Sketches count a tract when its weighted origin lies inside or on the edge.</p>
+    <p><a href="https://utdepps.maps.arcgis.com/home/item.html?id=9a1be03553294cf39d26bd58d4919cc1#overview" target="_blank" rel="noopener noreferrer">Web Map details ↗</a> &nbsp; <a href="https://utdepps.maps.arcgis.com/home/item.html?id=844378e1c18c464b9c60b534cca4c51a" target="_blank" rel="noopener noreferrer">Hosted layer ↗</a></p>
+  </dialog>
+
+  <!-- The JS supplies the WebMap after identifying its hosted layer. -->
+  <template id="map-template">
+    <arcgis-map id="tx">
+      <arcgis-zoom slot="top-left"></arcgis-zoom>
+      <arcgis-scale-bar slot="bottom-left" unit="dual"></arcgis-scale-bar>
+    </arcgis-map>
+  </template>
+</body>
+</html>
